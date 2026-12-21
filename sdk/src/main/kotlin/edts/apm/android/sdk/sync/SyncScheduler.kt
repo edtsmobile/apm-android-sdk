@@ -39,6 +39,20 @@ internal object SyncScheduler {
             .enqueueUniqueWork(UNIQUE_WORK_NAME, ExistingWorkPolicy.REPLACE, request)
     }
 
-    /** MOB-08: sync sooner than the current schedule — connectivity recovery, background transition. */
-    fun triggerNow(context: Context) = scheduleNext(context, delayMs = 0L)
+    /**
+     * MOB-08: sync sooner than the current schedule — connectivity recovery, background transition.
+     *
+     * Never throws (A63). It runs from system callbacks (the connectivity callback thread, the main thread),
+     * where an exception is a host-app crash, and it can outlive a start that failed: a start that fails at its
+     * own [scheduleNext] (WorkManager not initialized) has already registered those callbacks. A missed hint
+     * costs nothing — the regular schedule, or the next start, drains the queue. [scheduleNext] itself still
+     * throws, because `APM.start()` relies on that to fail and stay retryable.
+     */
+    fun triggerNow(context: Context) {
+        try {
+            scheduleNext(context, delayMs = 0L)
+        } catch (e: Throwable) {
+            Unit
+        }
+    }
 }
