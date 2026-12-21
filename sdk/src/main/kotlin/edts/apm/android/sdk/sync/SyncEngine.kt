@@ -37,7 +37,11 @@ internal sealed class SyncOutcome {
  * [edts.apm.android.sdk.network.ApmEventListener] (MOB-10) — enforced by construction at the
  * composition root (A16), not by this class.
  *
- * Not safe for concurrent [syncOnce] calls — a scheduler must serialize invocations. Backoff
+ * [syncOnce] calls are serialized here, not by the scheduler (A60): `SyncScheduler` enqueues with
+ * `ExistingWorkPolicy.REPLACE`, and WorkManager does not stop a running `Worker` it replaces, so a
+ * `triggerNow` during an upload runs two workers at once. Without the lock both peek the same batch
+ * and upload it. A second caller waits for the first attempt to finish (delete included) and then
+ * peeks what is left. Only worker threads call it, never the main thread. Backoff
  * state (`consecutiveFailures`, `disabledUntil`, `batchSize`) is in-memory only and resets on
  * process death, which is acceptable: a fresh process starts optimistic and re-learns backoff
  * from the first response, same as MOB-07 requires no more than.
@@ -74,7 +78,12 @@ internal class SyncEngine(
     internal val currentBatchSize: Int
         get() = minOf(batchSize, maxBatchProvider().coerceIn(1, EventQueue.MAX_BATCH))
 
-    fun syncOnce(): SyncOutcome {
+    /** Held for a whole attempt, peek to delete (A60). */
+    private val attemptLock = Any()
+
+    fun syncOnce(): SyncOutcome = synchronized(attemptLock) { attempt() }
+
+    private fun attempt(): SyncOutcome {
         if (!isEnabled()) return SyncOutcome.KillSwitched
         if (clock() < disabledUntil) return SyncOutcome.Disabled
 

@@ -17,6 +17,11 @@ import java.util.concurrent.TimeUnit
  * [ExistingWorkPolicy.REPLACE] on a single unique work name means a manual [triggerNow] call
  * (connectivity recovery, background transition) always collapses onto the earliest pending run
  * rather than stacking duplicate work.
+ *
+ * That holds for a run still waiting, not for one already running (A60): WorkManager marks a
+ * replaced running `Worker` stopped but lets its `doWork()` finish, and starts the replacement at
+ * once. Two runs can therefore drain at the same time; [SyncEngine.syncOnce] serializes them, so
+ * neither uploads a batch the other has already peeked.
  */
 internal object SyncScheduler {
     const val UNIQUE_WORK_NAME = "edts_apm_sync"
