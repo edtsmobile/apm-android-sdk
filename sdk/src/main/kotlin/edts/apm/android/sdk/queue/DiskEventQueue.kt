@@ -13,10 +13,14 @@ import kotlin.concurrent.withLock
  *
  * Storage: [queueDir] lives under `noBackupFilesDir` (see [edts.apm.android.sdk.internal.SdkStorage]), which the
  * platform's Auto Backup always excludes, regardless of the host's rules (SEC-07, A29).
- * Atomicity: write to <uuid>.tmp, then rename to <uuid>.evt — rename is atomic on POSIX.
+ * Atomicity: write to <uuid>.tmp, then rename to q<seq>_<uuid>.evt — rename is atomic on POSIX.
  *   If the process dies during write, the .tmp file is left behind and cleaned up on next init.
- * FIFO: files sorted by lastModified(). On most Linux filesystems rename preserves the
- *   mtime of the temp file; we set it explicitly before rename.
+ * FIFO (A64): by write order, carried in the file name as a zero-padded sequence number that continues
+ *   from the largest one on disk when the queue is opened. Not by mtime: `lastModified()` has millisecond
+ *   resolution, so a burst of writes ties (and `listFiles()` breaks ties in no particular order), and a
+ *   wall clock moved back makes a later write look older — wrong for upload order and for eviction.
+ *   Files an older build wrote as <uuid>.evt have no sequence; they predate every numbered file, so they
+ *   go first, among themselves by mtime as before.
  * Capacity: if count >= MAX_EVENTS or bytes >= MAX_BYTES, evict oldest before writing new. (MOB-06)
  * Thread-safety: single ReentrantLock guards all file operations.
  *
@@ -35,15 +39,44 @@ internal class DiskEventQueue(
 
     private val lock = ReentrantLock()
 
+    /** The next write's sequence number (A64). Guarded by [lock]. */
+    private var nextSeq: Long = 0L
+
     companion object {
         private const val EXT_EVT  = ".evt"
         private const val EXT_TMP  = ".tmp"
+        private const val SEQ_PREFIX = "q"
+        private const val SEQ_DIGITS = 19          // Long.MAX_VALUE has 19 digits: names sort the same as numbers
+        private const val SEQ_SEPARATOR = '_'
+
+        /** The write-order number in a `q<seq>_<uuid>.evt` name, or null for an older build's `<uuid>.evt`. */
+        internal fun sequenceOf(name: String): Long? {
+            if (!name.startsWith(SEQ_PREFIX) || name.length <= SEQ_DIGITS + 1) return null
+            if (name[SEQ_DIGITS + 1] != SEQ_SEPARATOR) return null
+            val digits = name.substring(1, SEQ_DIGITS + 1)
+            return if (digits.all { it in '0'..'9' }) digits.toLongOrNull() else null
+        }
+
+        /** Older build's files first (by mtime, as they were ordered), then numbered files by number. */
+        private val FIFO: Comparator<File> = Comparator { a, b ->
+            val sa = sequenceOf(a.name)
+            val sb = sequenceOf(b.name)
+            when {
+                sa == null && sb == null -> a.lastModified().compareTo(b.lastModified())
+                sa == null -> -1
+                sb == null -> 1
+                else -> sa.compareTo(sb)
+            }
+        }
     }
 
     init {
         queueDir.mkdirs()
-        // Clean up any .tmp files left by a crashed write
-        lock.withLock { cleanStaleTemps() }
+        lock.withLock {
+            // Clean up any .tmp files left by a crashed write
+            cleanStaleTemps()
+            nextSeq = (evtFiles().mapNotNull { sequenceOf(it.name) }.maxOrNull() ?: -1L) + 1L
+        }
     }
 
     override fun enqueue(event: Event): Boolean = lock.withLock {
@@ -53,8 +86,9 @@ internal class DiskEventQueue(
         // Encoded first, so eviction can account for what is about to be written (MOB-06, `02` §5).
         enforceCapacity(incomingBytes = payload.size.toLong())
         val id   = UUID.randomUUID().toString()
+        val seq  = nextSeq++
         val tmp  = File(queueDir, "$id$EXT_TMP")
-        val dest = File(queueDir, "$id$EXT_EVT")
+        val dest = File(queueDir, SEQ_PREFIX + seq.toString().padStart(SEQ_DIGITS, '0') + SEQ_SEPARATOR + id + EXT_EVT)
         return try {
             tmp.writeBytes(payload)
             tmp.renameTo(dest)   // atomic on POSIX (Linux/Android)
@@ -112,10 +146,10 @@ internal class DiskEventQueue(
 
     // ─── private ────────────────────────────────────────────────────────────
 
-    /** Sorted oldest-first (FIFO). */
+    /** Sorted oldest-first (FIFO): write order, see the class KDoc (A64). */
     private fun evtFiles(): List<File> =
         queueDir.listFiles { f -> f.name.endsWith(EXT_EVT) }
-            ?.sortedBy { it.lastModified() }
+            ?.sortedWith(FIFO)
             ?: emptyList()
 
     /**

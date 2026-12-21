@@ -1619,3 +1619,15 @@ half done; the code, tests and decisions stand as recorded on 2026-10-02/06.
   whether iOS names are cut at all.
 - Evidence: `archive/features/A57.md`.
 
+### 2026-12-21 · A64: the disk queue is FIFO by write order, carried in the file name
+- **Decision (made while implementing A64, which the owner asked for 2026-12-21; open to review):** queue files are named `q<seq>_<uuid>.evt`, `<seq>` a 19-digit zero-padded
+  number that continues from the largest one on disk when the queue opens. `peek` and MOB-06 eviction order by it. Files an
+  older build wrote as `<uuid>.evt` are still read: they go first, among themselves by mtime (their old order).
+- **Why:** ordering by `lastModified()` (milliseconds) leaves a burst of writes in `listFiles()` order and puts a later write
+  first after the wall clock is moved back, which changes what is uploaded first and what eviction drops.
+- **Downgrade:** a build before A64 orders every file by mtime, numbered ones included, so it keeps working, only with the
+  old ordering. A file it writes after a newer build ran sorts before the numbered ones when the newer build returns; one
+  round of out-of-order upload, nothing lost.
+- **Format change on disk:** file names only; the bytes (codec, encryption, `{"event","session_id"}`) are unchanged.
+- Evidence: `archive/features/A64.md`.
+

@@ -40,10 +40,9 @@ class DiskEventQueueTest {
     }
 
     @Test fun `peek returns events in FIFO order`() {
-        // Enqueue three with small sleep to ensure distinct mtime
+        // No pause between writes: order comes from the write sequence, not from mtime (A64).
         for (i in 1..3L) {
             queue.enqueue(makeEvent(seq = i))
-            Thread.sleep(5)  // ensure distinct lastModified
         }
         val peeked = queue.peek()
         assertEquals(3, peeked.size)
@@ -73,9 +72,7 @@ class DiskEventQueueTest {
         val tinyQueue = DiskEventQueue(tinyDir, tinyHealth, maxEvents = 2, maxBytes = Long.MAX_VALUE)
 
         tinyQueue.enqueue(makeEvent(1))
-        Thread.sleep(5)
         tinyQueue.enqueue(makeEvent(2))
-        Thread.sleep(5)
         // Third enqueue pushes count to the limit — oldest (seq=1) must be evicted first.
         tinyQueue.enqueue(makeEvent(3))
 
