@@ -92,19 +92,29 @@ class SyncSchedulerTest {
         val firstRunId = workManager.getWorkInfosForUniqueWork(SyncScheduler.UNIQUE_WORK_NAME).get().single().id
 
         // Initial delay is 0, already met — only the network constraint needs satisfying.
-        // That alone is enough for TestScheduler to run the work synchronously on our executor.
-        // The worker reschedules itself (same unique name, REPLACE) before doWork() returns, so
-        // by the time we look again the original id may already be pruned — don't depend on it.
+        // The worker then runs on the configured executor, a thread of its own, so this test must
+        // wait for it (A61): asserting right after setAllConstraintsMet raced the worker and failed
+        // on slower CI runners. The worker reschedules itself (same unique name, REPLACE) as its
+        // last step, so "a run other than the first is ENQUEUED" means it has finished.
         driver.setAllConstraintsMet(firstRunId)
-        shadowOf(Looper.getMainLooper()).idle()
+        val rescheduled = awaitCondition {
+            workManager.getWorkInfosForUniqueWork(SyncScheduler.UNIQUE_WORK_NAME).get()
+                .any { it.id != firstRunId && it.state == WorkInfo.State.ENQUEUED }
+        }
 
         assertEquals("worker must have actually run SyncEngine.syncOnce()", 1, queue.peekCalls.get())
+        assertTrue("expected a rescheduled run to be enqueued for the next tick", rescheduled)
+    }
 
-        val allWork = workManager.getWorkInfosForUniqueWork(SyncScheduler.UNIQUE_WORK_NAME).get()
-        assertTrue(
-            "expected a rescheduled run to be enqueued for the next tick",
-            allWork.any { it.state == WorkInfo.State.ENQUEUED }
-        )
+    /** Polls [condition] for up to [timeoutMs], idling the main looper between polls. */
+    private fun awaitCondition(timeoutMs: Long = 5_000, condition: () -> Boolean): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (condition()) return true
+            Thread.sleep(10)
+        }
+        return condition()
     }
 
     @Test fun `triggerNow schedules with no delay`() {
