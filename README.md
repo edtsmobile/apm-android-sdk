@@ -1,4 +1,4 @@
-# APMKit Android SDK
+# APM Android SDK
 
 Application performance monitoring for Android: network capture, crash and ANR reporting,
 breadcrumbs, and cold-start metrics. Byte-identical wire output to the iOS SDK — the same backend
