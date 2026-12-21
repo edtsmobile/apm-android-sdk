@@ -200,3 +200,11 @@ Last verify (2026-12-17, A58): `./verify.sh all` → `HARNESS_VERIFY: PASS (all)
 
 A59 progress 2026-12-18: emulator proxy cleared (owner OK), events from the verifier accepted by staging (ingest log + Read API, detail in FEATURES.md A59). Emulator must boot with `-dns-server 172.18.151.252,8.8.8.8` while the Mac is on the VPN. Next: release build crash + `:app:uploadSymbols` to staging, then a phone on the VPN; then close A59.
 A59 2026-12-18 later: release build + `:app:uploadSymbols` to staging, crash retraced and grouped v2 in staging (FEATURES.md A59). Only a physical phone on the VPN left before closing A59.
+
+## 2026-12-21 INTEGRATION.md: local AAR install
+
+| File | What | Why |
+|---|---|---|
+| `INTEGRATION.md` | new subsection under §1 "Without registry access: a local AAR (trials and test branches)": `generateChecksums`, copy `.aar` + `.pom`, folder repo in `settings.gradle.kts`, updating, checksum check | the klikidm test branch (`apm-android-sdk-klikindomaret`) consumes the SDK this way; the guide only described GitHub Packages |
+
+Docs-only; nothing committed. Steps match what was done on klikidm 2026-12-18 (AAR refreshed with A56/A57, events accepted by staging).

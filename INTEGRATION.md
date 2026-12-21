@@ -47,6 +47,60 @@ Requires **minSdk 24**. No ProGuard/R8 rules to add — the AAR ships its own, a
 without them R8 renames `SyncWorker` (uploads stop, silently) and strips the serializers (nothing is
 recorded at all).
 
+### Without registry access: a local AAR (trials and test branches)
+
+To try the SDK before your team has a registry token, or on a test branch that should not depend
+on the registry, build the AAR from this repo and put it in a folder-based Maven repository inside
+your project. Step 2 onwards is the same.
+
+**1. Build the publication** in the SDK repo:
+
+```bash
+./gradlew :sdk:generateChecksums
+```
+
+This publishes into `sdk/build/local-repo/edts/apm/android/apm-android-sdk/<version>/` and writes
+`sdk/build/local-repo/CHECKSUMS-SHA256.txt`. `<version>` is `apmSdkVersion` in `gradle.properties`.
+
+**2. Copy the `.aar` and the `.pom`** into your project, keeping the Maven layout:
+
+```bash
+DEST=<your project>/app/local-maven/edts/apm/android/apm-android-sdk/0.1.0
+mkdir -p "$DEST"
+cp sdk/build/local-repo/edts/apm/android/apm-android-sdk/0.1.0/apm-android-sdk-0.1.0.{aar,pom} "$DEST"/
+shasum -a 256 "$DEST"/*   # must match CHECKSUMS-SHA256.txt
+```
+
+The `.pom` is needed: it lists the SDK's runtime dependencies (OkHttp, WorkManager,
+kotlinx-serialization, coroutines, core-ktx). They resolve from `google()` / `mavenCentral()`.
+
+**3. Register the folder** in `settings.gradle.kts`, in place of the GitHub Packages block:
+
+```kotlin
+dependencyResolutionManagement {
+    repositories {
+        google(); mavenCentral()
+        maven {
+            name = "LocalApmSdk"
+            url = uri("app/local-maven")
+            content { includeModule("edts.apm.android", "apm-android-sdk") }
+            metadataSources { mavenPom(); artifact() }
+        }
+    }
+}
+```
+
+`includeModule` keeps Gradle from looking in this folder for anything else. The `implementation`
+line from above stays the same.
+
+**Updating it:** rebuild in the SDK repo and copy again, as in steps 1 and 2. Gradle does not cache
+artifacts from a folder repository, so the next build picks up the new AAR even when the version
+number is unchanged. In Android Studio, run a Gradle Sync. To be sure which build you have, compare
+checksums: a rebuild of the same commit gives the same SHA-256.
+
+Commit the AAR only on a branch meant for testing. A release should depend on a published version,
+so every app build can be traced back to a known SDK build.
+
 ## 2. Start the SDK — `Application.onCreate()`
 
 ```kotlin
