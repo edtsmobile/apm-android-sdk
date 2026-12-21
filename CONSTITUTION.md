@@ -1001,7 +1001,7 @@ diminta requirement — bukan "flag-nya kami hormati", tapi "build release menga
 ### 2026-09-09 · A13 selesai: rilis 0.1.0 ke GitHub Packages, dan pelajaran soal penyimpanan kredensial
 
 `edts.apm.android:apm-android-sdk:0.1.0` **live di GitHub Packages**
-(`https://maven.pkg.github.com/adeanugerah89/apm-android-sdk`) dan terbukti bisa ditarik proyek lain
+(`https://maven.pkg.github.com/edtsmobile/apm-android-sdk`; saat rilis repo masih milik `adeanugerah89`, dipindah ke `edtsmobile` 2026-12-21) dan terbukti bisa ditarik proyek lain
 (362 155 byte AAR). Rantai penuh terverifikasi: gladi bersih SNAPSHOT → tarik sebagai konsumen →
 `verify.sh all` hijau → rilis 0.1.0 → tarik lagi sebagai konsumen.
 

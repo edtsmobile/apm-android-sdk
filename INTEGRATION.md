@@ -25,7 +25,7 @@ dependencies {
 dependencyResolutionManagement {
     repositories {
         maven {
-            url = uri("https://maven.pkg.github.com/adeanugerah89/apm-android-sdk")
+            url = uri("https://maven.pkg.github.com/edtsmobile/apm-android-sdk")
             credentials {
                 username = providers.gradleProperty("gpr.user").get()
                 password = providers.gradleProperty("gpr.token").get()

@@ -79,12 +79,12 @@ a machine with no credentials at all.
 
 ### GitHub Packages
 
-The repository in use is `https://maven.pkg.github.com/adeanugerah89/apm-android-sdk`. Nothing in
+The repository in use is `https://maven.pkg.github.com/edtsmobile/apm-android-sdk`. Nothing in
 the build changes — it is an ordinary Maven repository, supplied the same way as any other:
 
 ```properties
 # ~/.gradle/gradle.properties — on your machine, never in this repo
-apmMavenUrl=https://maven.pkg.github.com/adeanugerah89/apm-android-sdk
+apmMavenUrl=https://maven.pkg.github.com/edtsmobile/apm-android-sdk
 apmMavenUsername=<your GitHub username>
 apmMavenPassword=<PAT with write:packages>
 ```
@@ -106,7 +106,7 @@ Consumer side:
 dependencyResolutionManagement {
     repositories {
         maven {
-            url = uri("https://maven.pkg.github.com/adeanugerah89/apm-android-sdk")
+            url = uri("https://maven.pkg.github.com/edtsmobile/apm-android-sdk")
             credentials {
                 username = providers.gradleProperty("gpr.user").get()
                 password = providers.gradleProperty("gpr.token").get()   // read:packages
