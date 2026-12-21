@@ -68,6 +68,7 @@ blocks it was built to catch.
 
 ## Status
 
-Phase 1 and Phase 2 are complete, and `0.1.0` is published to GitHub Packages. Symbol upload is
-implemented but **not usable yet**: the backend's current symbol endpoint accepts only iOS Mach-O
-files, so Android symbolication waits on a backend contract (`FEATURES.md` A50). See `FEATURES.md`.
+Phase 1 and Phase 2 are complete, and `0.1.0` is published to GitHub Packages. Symbol upload
+(`mapping.txt` and native `.so`) works against apm-backend's symbol endpoint, which retraces and
+symbolicates Android crashes (`FEATURES.md` A50); the CI gate still needs its repo secrets
+(`FEATURES.md` A19). See `FEATURES.md`.

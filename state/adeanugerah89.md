@@ -8,7 +8,7 @@
   dua cacat P0 ditemukan + diperbaiki + diverifikasi ulang di device (baris **A24**).
 - **Active feature:** **A59 🔵 2026-12-18** (verification app → staging `mapm.sg-edts.com` via `local.properties`; see FEATURES.md A59 for the open items). Before it: **A58 ✅ 2026-12-17** (emulator uploads: stale global proxy, no SDK change; committed and pushed to `master`). Before it: **A57 ✅ 2026-12-16** (crash code names skip the PII patterns; committed and pushed to `master`, apm-docs `664c20c`). Before it: **A56 ✅** (`app_packages`, `db45ce0`). Before it: **A23 ✅ 2026-12-09** (`:app:uploadNativeSymbols`, checked end to end against apm-backend feat-031; commit `2c71569`, di-push ke `origin/master` 2026-12-09). Sebelumnya: A19/A50 (upload `mapping.txt` ke endpoint backend) — 🟠 2026-11-27: skrip CI diarahkan ke `POST /v1/apps/{id}/symbols?platform=android` + `X-APM-Upload-Token`, diuji ujung ke ujung terhadap `cmd/symbolupload` asli (upload, idempotent, 401, 409, server mati). **Belum di-commit** (aturan never auto-commit). Sisa: secret repo `APM_SYMBOL_UPLOAD_URL`/`APM_SYMBOL_UPLOAD_TOKEN`; retrace di backend (feat-029 separuh kedua); salin ulang `docs/01` dari apm-docs setelah perubahan §8 di sana di-commit.
 - **Status:** A1–A22 ✅ kecuali **A19 🟠** · **A24 ✅** · **A30 ✅** · **A27 🟠** (JVM selesai + terbukti di device; native tanpa breadcrumbs menunggu keputusan) ·
-  **A31 ✅** · **A35 ✅** · **A32 ✅** · **A33 ✅** · **A28 ✅** · **A29 ✅** · **A36 ✅** (2026-12-07) · **A40 ✅** · **A39 ✅** · **A23 ✅** (2026-12-09) · ⬜ **A34, A37, A42** · **A26 ✅** · **A38 ✅** · **A41 ✅** · **A43 ✅** (2026-10-22, `internal` + `explicitApi()`; di `origin/master` lewat `abf4166`) · **A49 ✅** (SEC-03b) · **A55 ✅** (2026-12-11, frame crash JVM dari `throwable.stackTrace`; cek device ulang belum). Checklist device (21 item): **18 ☑**, 1 separuh (no. 1, device fisik), 2 belum (no. 2 rooted, no. 6 OOM kill).
+  **A31 ✅** · **A35 ✅** · **A32 ✅** · **A33 ✅** · **A28 ✅** · **A29 ✅** · **A36 ✅** (2026-12-07) · **A40 ✅** · **A39 ✅** · **A23 ✅** (2026-12-09) · **A50 ✅** (2026-12-21) · ⬜ **A34, A37, A42** · **A26 ✅** · **A38 ✅** · **A41 ✅** · **A43 ✅** (2026-10-22, `internal` + `explicitApi()`; di `origin/master` lewat `abf4166`) · **A49 ✅** (SEC-03b) · **A55 ✅** (2026-12-11, frame crash JVM dari `throwable.stackTrace`; cek device ulang belum). Checklist device (21 item): **18 ☑**, 1 separuh (no. 1, device fisik), 2 belum (no. 2 rooted, no. 6 OOM kill).
 - **Last verify:** `HARNESS_VERIFY: PASS (all)` 2026-12-09 setelah A23, unit test 0 gagal. Sebelumnya: `HARNESS_VERIFY: PASS (all)` · 616 unit test, 0 gagal (2026-11-27, setelah A44; `ApmBootstrapMarkersTest` + `SyncSchedulerTest` gagal sekali di satu run penuh lalu lulus di 4 run berikutnya — flake belum dijelaskan) · `connectedDebugAndroidTest` 12/12 (AVD API 36) · run perangkat vs apm-ingest 2026-10-06: checklist 4, 8, 9, 12, 17, 18 ☑; 10 ☑ setelah A46 · **A46 ✅ · A48 ✅** (menunggu review); 19, 20, 21 ◨; 6 tak bisa dibuat di AVD. Envelope sungguhan
   terakhir diterima dari device 2026-09-11 (`schema_version:1`, gzip).
 
@@ -208,3 +208,13 @@ A59 2026-12-18 later: release build + `:app:uploadSymbols` to staging, crash ret
 | `INTEGRATION.md` | new subsection under §1 "Without registry access: a local AAR (trials and test branches)": `generateChecksums`, copy `.aar` + `.pom`, folder repo in `settings.gradle.kts`, updating, checksum check | the klikidm test branch (`apm-android-sdk-klikindomaret`) consumes the SDK this way; the guide only described GitHub Packages |
 
 Docs-only; nothing committed. Steps match what was done on klikidm 2026-12-18 (AAR refreshed with A56/A57, events accepted by staging).
+
+## 2026-12-21 A50 closed (status tidy, no code)
+
+| File | What | Why |
+|---|---|---|
+| `archive/features/A50.md` (new) | row and evidence cell before close; the three backend items that closed it; staging evidence from A59 | written first, per the rotation rule |
+| `FEATURES.md` | A50 🟠 → ✅, Evidence → link; Phase boundary "Spec drift 2026-10-14" row: A50 ✅ | the row still listed title/`is_app`/grouping as open; apm-backend closed them 2026-12-16 (feat-041 `e2071eb`, feat-043 `eff9bc8`, feat-048 `6826dc2`) and A59 saw them on a staging release crash |
+| `README.md` | Status: symbol upload works against the backend, CI gate waits on its secrets (A19) | said "not usable yet … waits on a backend contract", stale since 2026-11-27 |
+
+Last verify (2026-12-21, A50): `./verify.sh all` → `HARNESS_VERIFY: PASS (all)`, 0 test failures. Docs-only; committed (`docs: A50 …`), not pushed.
