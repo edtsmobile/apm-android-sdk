@@ -77,6 +77,19 @@ class ApmBootstrapMarkersTest {
         }
     }
 
+    /**
+     * Runs one start attempt to its end, failure handling included (A62). `APM.awaitStarted` cannot be used to
+     * wait for a start that is meant to fail: the graph is installed before `SyncScheduler.scheduleNext`, the
+     * step [breakWorkManager] makes throw, and only removed again when that throws, so `isStarted` is briefly
+     * true and `awaitStarted` can return on it. Called off the main thread, `APM.start` runs the attempt inline,
+     * so joining the thread waits for the attempt itself.
+     */
+    private fun startAndWaitForTheAttempt() {
+        val attempt = Thread { APM.start(app, config()) }.apply { start() }
+        attempt.join(10_000)
+        assertFalse("the start attempt did not finish", attempt.isAlive)
+    }
+
     @Test fun `a start that fails at its very last step leaves the previous process's markers untouched`() {
         // What the real previous process left behind.
         SdkStorage.openState(app).edit()
@@ -84,7 +97,7 @@ class ApmBootstrapMarkersTest {
             .putString("apm_app_version", "1.0").putString("apm_app_build", "100").commit()
 
         breakWorkManager()
-        APM.start(app, config()); APM.awaitStarted(3_000)
+        startAndWaitForTheAttempt()
         assertFalse("the start must have failed for this test to mean anything", APM.isStarted)
         NoBackupPrefs.awaitPendingWrites()
 
@@ -99,7 +112,7 @@ class ApmBootstrapMarkersTest {
             .putString("apm_session_id", "session-of-the-real-previous-process")
             .putString("apm_app_version", "1.0").putString("apm_app_build", "100").commit()
         breakWorkManager()
-        APM.start(app, config()); APM.awaitStarted(3_000)
+        startAndWaitForTheAttempt()
         assertFalse(APM.isStarted)
 
         // WorkManager recovers (e.g. the host initialised it late) and the host calls start again.
