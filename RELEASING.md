@@ -203,6 +203,12 @@ token**, issued per app with apm-backend's `keyctl upload-token issue` and separ
 (`01` §8) — the app key is an identifier embedded in the binary (SEC-13) and must never be used to
 authenticate a release.
 
+In this repo's CI the gate needs one more setting, a repository **variable** `APM_SYMBOL_APP_ID`: the
+backend app id the upload token was issued for (on a machine it comes from `apm.backendAppId` in
+`local.properties`). CI also sets `APM_VERSION_CODE` to the workflow run number, which becomes the
+verification app's `versionCode`: the backend keeps one `mapping.txt` per release and answers `409` to a
+different one, so with a fixed build number the gate would fail from the second push that changes code.
+
 The request is the backend's one symbol endpoint, shared with iOS (`01` §8, apm-backend feat-029):
 `POST <base>/v1/apps/<app_id>/symbols?platform=android&version=<versionName>&build=<versionCode>`,
 the raw `mapping.txt` as the body, the token in `X-APM-Upload-Token`, `Content-Length` set and

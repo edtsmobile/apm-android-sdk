@@ -32,8 +32,14 @@ jobs:
     # in the env of the one step that uploads symbols. Putting them at job level would expose the CI token
     # to every step — including third-party actions (checkout, Java and Gradle setup) and anything a build
     # or test script prints.
+    #
+    # APM_VERSION_CODE is the app's versionCode for every build in this job (app/build.gradle.kts). The backend
+    # keeps one mapping.txt per release and answers 409 to a different one, so each run is its own release.
+    # It is set at job level, not only on the upload step, so the release the gate uploads for is the one
+    # every other step built.
     env:
-      SYMBOLS_CONFIGURED: ${{ secrets.APM_SYMBOL_UPLOAD_URL != '' && secrets.APM_SYMBOL_UPLOAD_TOKEN != '' }}
+      SYMBOLS_CONFIGURED: ${{ secrets.APM_SYMBOL_UPLOAD_URL != '' && secrets.APM_SYMBOL_UPLOAD_TOKEN != '' && vars.APM_SYMBOL_APP_ID != '' }}
+      APM_VERSION_CODE: ${{ github.run_number }}
 
     steps:
       - uses: actions/checkout@v4
@@ -80,15 +86,19 @@ jobs:
         env:
           APM_SYMBOL_UPLOAD_URL: ${{ secrets.APM_SYMBOL_UPLOAD_URL }}
           APM_SYMBOL_UPLOAD_TOKEN: ${{ secrets.APM_SYMBOL_UPLOAD_TOKEN }}
+          # The backend app id the upload token was issued for. A repository variable, not a secret: it is
+          # an identifier, and the run log should show which app the symbols went to.
+          APM_SYMBOL_APP_ID: ${{ vars.APM_SYMBOL_APP_ID }}
         run: ./gradlew :app:uploadSymbols
 
       - name: Warn that the symbol gate is not configured
         if: github.event_name == 'push' && env.SYMBOLS_CONFIGURED != 'true'
         run: |
           echo "::warning title=Symbol upload not configured::\
-          APM_SYMBOL_UPLOAD_URL / APM_SYMBOL_UPLOAD_TOKEN are not set, so mapping.txt and the native .so files were not uploaded. \
+          The secrets APM_SYMBOL_UPLOAD_URL / APM_SYMBOL_UPLOAD_TOKEN or the variable APM_SYMBOL_APP_ID are not set, \
+          so mapping.txt and the native .so files were not uploaded. \
           Crash reports from a release build of this app will be unreadable (01 section 8). \
-          Add both as repository secrets to arm the gate."
+          Add the two secrets and the variable to arm the gate."
 
       - name: Upload test results
         if: always()

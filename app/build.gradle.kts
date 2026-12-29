@@ -15,16 +15,37 @@ plugins {
  *   apm.backendAppId=staging-app                        # the backend's app id, for the symbol upload URL
  *   apmSymbolUploadUrl=https://mapm.sg-edts.com         # optional; -P / env still win
  *   apmSymbolUploadToken=<keyctl upload-token issue>    # optional; -P / env still win
+ *
+ * A19: on CI there is no `local.properties`, so the symbol app id and the build number come from the environment
+ * instead (`.github/workflows/ci.yml`): `APM_SYMBOL_APP_ID` (or -PapmSymbolAppId) and `APM_VERSION_CODE`
+ * (or -PapmVersionCode).
  */
 val apmLocal: Properties = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.isFile) file.inputStream().use { load(it) }
 }
 fun apmLocalSetting(key: String): String? = apmLocal.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() }
+fun apmSetting(property: String, env: String): String? =
+    (findProperty(property) as String?)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: System.getenv(env)?.trim()?.takeIf { it.isNotEmpty() }
 fun String.asBuildConfigString(): String = "\"" + replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
 val apmIngestUrl = apmLocalSetting("apm.ingestUrl") ?: "https://10.0.2.2:8443/v1/ingest"
 val apmAppKey = apmLocalSetting("apm.appKey") ?: "verifier-app-key"
+
+/*
+ * A19: the build number. The backend stores one mapping.txt per (app, versionName, versionCode) and refuses a
+ * different one for a release it already has (`409 mapping_conflict`, apm-backend `internal/symbolupload/android.go`),
+ * because crashes already read through the stored mapping must keep reading the same. With a fixed versionCode the
+ * CI gate would therefore fail from the second push that changes any code. CI sets `APM_VERSION_CODE` to the
+ * workflow run number, so every run is its own release; a re-run of the same run builds the same code and gets
+ * `already_present`. Locally it stays 1. The app passes the same number to `ApmConfig.appBuild`
+ * (`BuildConfig.VERSION_CODE`), so its crashes look up the mapping uploaded for them.
+ */
+val apmVersionCode: Int = apmSetting("apmVersionCode", "APM_VERSION_CODE")?.let { raw ->
+    raw.toIntOrNull()?.takeIf { it in 1..2_100_000_000 }
+        ?: throw GradleException("APM_VERSION_CODE / -PapmVersionCode must be an integer from 1 to 2100000000, got '$raw'.")
+} ?: 1
 
 /*
  * The certificate the DEBUG build trusts so it can reach the local HTTPS ingest server in
@@ -82,7 +103,7 @@ android {
         applicationId = "edts.apm.android.verifier"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
+        versionCode = apmVersionCode
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -166,7 +187,10 @@ dependencies {
 // `01` §8 — symbol upload as a release gate (A19). The coordinates are read here, where AGP's
 // types resolve, and handed to the script.
 // A59: the backend's app id (the one the app key belongs to), not necessarily the applicationId.
-extra["apmSymbolsAppId"] = apmLocalSetting("apm.backendAppId") ?: android.defaultConfig.applicationId
+// A19: CI gives it through APM_SYMBOL_APP_ID (or -PapmSymbolAppId); local.properties is the fallback on a machine.
+extra["apmSymbolsAppId"] = apmSetting("apmSymbolAppId", "APM_SYMBOL_APP_ID")
+    ?: apmLocalSetting("apm.backendAppId")
+    ?: android.defaultConfig.applicationId
 // Upload URL/token from local.properties only when neither -P nor the environment gives one.
 for ((property, env) in listOf(
     "apmSymbolUploadUrl" to "APM_SYMBOL_UPLOAD_URL",

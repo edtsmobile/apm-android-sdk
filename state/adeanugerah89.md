@@ -276,3 +276,19 @@ CI green on `59c69ab` (A63).
 | `FEATURES.md`, `archive/features/A64.md` (new) | row A64 ✅ + detail | evidence |
 
 Last verify (2026-12-21, A64): `./verify.sh all` → `HARNESS_VERIFY: PASS (all)`, 656 debug + 656 release unit tests, 0 failures. Not run on a device. Committed and pushed (`fix: A64 …`).
+
+## 2026-12-29 A19: CI app id and build number
+
+A19 stays 🟠. Found while checking what arming the gate needs: on CI the symbol app id fell back to the `applicationId` and
+`versionCode` was fixed at 1, so the backend's `409 mapping_conflict` would have failed every push after the first. Still open
+outside the SDK: `mapm.sg-edts.com` is VPN-only, so a GitHub-hosted runner cannot reach it (self-hosted runner or public
+endpoint), then an upload token and the secrets/variable from the `edtsmobile` owner. Not committed.
+
+Verify 2026-12-29: `./verify.sh all` → `HARNESS_VERIFY: PASS (all)`. `APM_VERSION_CODE=1234` → `BuildConfig.VERSION_CODE = 1234`; unset → 1; `abc` → build fails with the range message. `:app:uploadSymbols` with `APM_SYMBOL_APP_ID=ci-test-app` against a local echo server: 4 × `POST /v1/apps/ci-test-app/symbols?platform=android-native` and `…?platform=android&version=1.0&build=1234` (6.4 MB).
+
+| File | What | Why |
+|---|---|---|
+| `app/build.gradle.kts` | `versionCode` from `APM_VERSION_CODE` / `-PapmVersionCode` (default 1, validated 1..2100000000); symbol app id from `APM_SYMBOL_APP_ID` / `-PapmSymbolAppId` before `apm.backendAppId` | CI has no `local.properties`; a fixed build number makes the second upload a 409 |
+| `.github/workflows/ci.yml` | job-level `APM_VERSION_CODE: github.run_number`; gate armed only when `vars.APM_SYMBOL_APP_ID` is set too; app id passed to the upload step; warning names the variable | each run is its own release; a gate without an app id would upload to a non-existent app |
+| `RELEASING.md` | paragraph on the CI variable and the run-number build | document the new CI settings |
+| `FEATURES.md` | A19 update 2026-12-29; Release row in Phase boundary | record what still blocks A19 |
