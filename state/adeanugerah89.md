@@ -292,3 +292,15 @@ Verify 2026-12-29: `./verify.sh all` → `HARNESS_VERIFY: PASS (all)`. `APM_VERS
 | `.github/workflows/ci.yml` | job-level `APM_VERSION_CODE: github.run_number`; gate armed only when `vars.APM_SYMBOL_APP_ID` is set too; app id passed to the upload step; warning names the variable | each run is its own release; a gate without an app id would upload to a non-existent app |
 | `RELEASING.md` | paragraph on the CI variable and the run-number build | document the new CI settings |
 | `FEATURES.md` | A19 update 2026-12-29; Release row in Phase boundary | record what still blocks A19 |
+
+## 2026-12-30 A19: credentials in place, gate seen to fail closed
+
+Corrects the 2026-12-29 entry above: Write access is enough to manage this repository's Actions secrets and variables, so no
+`edtsmobile` owner step is needed. Token id=2 `android-ci` (`staging-app`, expires 2027-03-29) and both secrets set 2026-12-29.
+Run `52503455271`: attempt 2 with the variable → symbol step red (`could not reach … — mapm.sg-edts.com`); variable removed,
+attempt 3 green. A19 stays 🟠, waiting only on a runner that reaches the VPN-only backend. Next step: that runner, then
+`gh variable set APM_SYMBOL_APP_ID --body staging-app` and a green gate.
+
+| File | What | Why |
+|---|---|---|
+| `FEATURES.md` | A19 update rewritten as 2026-12-30 (commit `ca75a30`, credentials, the armed run); Release row in Phase boundary | the 2026-12-29 text said the owner had to add the secrets and that the fix was not committed; both no longer true |
