@@ -304,3 +304,12 @@ attempt 3 green. A19 stays 🟠, waiting only on a runner that reaches the VPN-o
 | File | What | Why |
 |---|---|---|
 | `FEATURES.md` | A19 update rewritten as 2026-12-30 (commit `ca75a30`, credentials, the armed run); Release row in Phase boundary | the 2026-12-29 text said the owner had to add the secrets and that the fix was not committed; both no longer true |
+
+## 2026-12-30 docs/02 sync
+
+`docs/02-Mobile-SDK.md` copied from apm-docs `664c20c`; it lacked `e5cfc2a` (§3.1b, HTTP-200 business errors in the host
+adapter, 2026-12-14). Text only, about the iOS adapter; no SDK change. `docs/00`, `01`, `02` now identical to apm-docs.
+
+| File | What | Why |
+|---|---|---|
+| `docs/02-Mobile-SDK.md` | sync with apm-docs `664c20c` (+2 lines, §3.1b) | the copy lagged one apm-docs commit (found while refreshing apm-docs HANDOVER) |

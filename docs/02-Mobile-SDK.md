@@ -224,6 +224,8 @@ final class APMInstanceHolder {
 // APMInstanceHolder.shared.set(apm)
 ```
 
+**Error bisnis di balik HTTP 200 (ditambahkan 2026-12-14).** Adapter di atas hanya melihat transport: backend yang membalas kegagalan dengan HTTP 200 + `status` gagal di body tercatat sebagai `network` sukses, dan errornya tidak pernah sampai ke APM. Setiap app host di backend seperti ini punya gap yang sama — petakan sendiri di adapter, dengan `request(_:didParseResponse:)` → `apm.logError`. App pilot melakukannya di `APMNetworkEventMonitor.swift` (`edts-klikidm-ios` `157c617`): body `BaseResponse.status` ∉ {"00","01"}, atau decode gagal, menjadi `error` dengan domain `API <path> [<status>]` (segmen ID → `:id`, tanpa query) dan context `kind`/`api_status`/`http_status`/`method`/`correlation_id`; HTTP 401 dan ≥ 400 dilewati (sudah ada `network_failure`), maksimal satu event per endpoint+status per 60 detik.
+
 **Batasan build Simulator yang tidak terkait APMKit.** Build Simulator app pilot di Apple
 Silicon gagal link secara native-arm64 karena pod `BPLive` (`1.64.0`) hanya menyertakan slice
 arm64 untuk **device** iOS, bukan untuk **Simulator** iOS, di dalam `.a` fat binary yang sama
